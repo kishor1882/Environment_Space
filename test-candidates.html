@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stage 2C: Modern Cute Cartoon Human Candidates</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f8fafc;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+    }
+    #overlay {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 16px 20px;
+      max-width: 440px;
+      z-index: 10;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    h1 {
+      font-size: 16px;
+      margin: 0 0 8px 0;
+      color: #38bdf8;
+    }
+    p {
+      font-size: 13px;
+      color: #94a3b8;
+      margin: 0 0 12px 0;
+      line-height: 1.4;
+    }
+    .candidate-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .candidate-card:hover {
+      border-color: #38bdf8;
+      background: #24334a;
+    }
+    .candidate-card.active {
+      border-color: #38bdf8;
+      background: rgba(37, 99, 235, 0.3);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+    }
+    .card-desc {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      flex: 1;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.active {
+      background: #2563eb;
+      border-color: #38bdf8;
+    }
+    #status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #10b981;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="overlay">
+    <h1>Stage 2C: Modern Cute Cartoon Humans</h1>
+    <p>Modern casual characters (CC0, under 1.5 MB) with oversized heads, expressive eyes, sneakers & casual clothing.</p>
+    
+    <div id="cand-1" class="candidate-card active" onclick="loadCandidate(0)">
+      <div class="card-title">
+        <span>1. Woman_Casual.glb (Female)</span>
+        <span style="color: #38bdf8;">572 KB</span>
+      </div>
+      <div class="card-desc">Cute modern girl in casual T-shirt, jeans, shoes, with oversized stylized head & big eyes. Includes native Sitting, Idle, Walk, Clapping.</div>
+    </div>
+
+    <div id="cand-2" class="candidate-card" onclick="loadCandidate(1)">
+      <div class="card-title">
+        <span>2. Man_LongSleeves.glb (Male)</span>
+        <span style="color: #38bdf8;">492 KB</span>
+      </div>
+      <div class="card-desc">Cute modern young man in long-sleeve casual shirt, trousers, shoes, stylized hair & eyes. Includes native Sitting, Idle, Walk.</div>
+    </div>
+
+    <div id="cand-3" class="candidate-card" onclick="loadCandidate(2)">
+      <div class="card-title">
+        <span>3. Hoodie_Character.glb (Unisex/Casual)</span>
+        <span style="color: #38bdf8;">1.40 MB</span>
+      </div>
+      <div class="card-desc">Chibi cozy cartoon character in purple hoodie, blue jeans, white sneakers, large expressive eyes. Includes native Walk, Idle, Wave.</div>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-idle" class="active" onclick="switchAnim('Idle')">Idle</button>
+      <button id="btn-walk" onclick="switchAnim('Walk')">Walk</button>
+      <button id="btn-sit" onclick="switchAnim('Sitting')">Sit</button>
+    </div>
+
+    <div id="status">Loading candidate 1...</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+    const candidates = [
+      { name: 'Woman_Casual', path: '/test/modern_candidates/Woman_Casual.glb', scale: 0.46 },
+      { name: 'Man_LongSleeves', path: '/test/modern_candidates/Man_LongSleeves.glb', scale: 0.46 },
+      { name: 'Hoodie_Character', path: '/test/modern_candidates/Hoodie_Character.glb', scale: 0.9 }
+    ];
+
+    const container = document.getElementById('canvas-container');
+    const statusEl = document.getElementById('status');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.4, 3.4);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.9, 0);
+
+    // Lights
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.9);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+    dirLight.position.set(3, 8, 4);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(4, 32),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(8, 16, 0x38bdf8, 0x334155);
+    grid.position.y = 0.005;
+    scene.add(grid);
+
+    const loader = new GLTFLoader();
+    let currentModel = null;
+    let mixer = null;
+    let actions = {};
+    let currentAction = null;
+    let activeAnimName = 'Idle';
+
+    window.loadCandidate = function(idx) {
+      document.querySelectorAll('.candidate-card').forEach((el, i) => {
+        el.classList.toggle('active', i === idx);
+      });
+
+      const c = candidates[idx];
+      statusEl.textContent = `Loading ${c.name}...`;
+
+      if (currentModel) {
+        scene.remove(currentModel);
+        currentModel = null;
+      }
+      actions = {};
+      currentAction = null;
+
+      loader.load(c.path, (gltf) => {
+        currentModel = gltf.scene;
+        currentModel.scale.set(c.scale, c.scale, c.scale);
+        currentModel.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+        scene.add(currentModel);
+
+        mixer = new THREE.AnimationMixer(currentModel);
+
+        if (gltf.animations && gltf.animations.length > 0) {
+          gltf.animations.forEach((clip) => {
+            const lower = clip.name.toLowerCase();
+            let key = clip.name;
+            if (lower.includes('idle')) key = 'Idle';
+            else if (lower.includes('walk')) key = 'Walk';
+            else if (lower.includes('sitting')) key = 'Sitting';
+            else if (lower.includes('clapping') || lower.includes('wave')) key = 'Play';
+
+            if (!actions[key]) {
+              actions[key] = mixer.clipAction(clip);
+            }
+          });
+        }
+
+        switchAnim(activeAnimName);
+        statusEl.textContent = `✔ ${c.name} loaded successfully! (${Object.keys(actions).length} actions)`;
+        console.log(`Candidate ${c.name} ready with actions:`, Object.keys(actions));
+      });
+    };
+
+    window.switchAnim = function(name) {
+      activeAnimName = name;
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        b.classList.toggle('active', b.textContent.includes(name));
+      });
+      if (!actions[name]) {
+        // Fallback to first available action
+        const first = Object.keys(actions)[0];
+        if (first && actions[first]) {
+          name = first;
+        } else {
+          return;
+        }
+      }
+      if (currentAction === actions[name]) return;
+
+      if (currentAction) currentAction.fadeOut(0.25);
+      actions[name].reset().fadeIn(0.25).play();
+      currentAction = actions[name];
+    };
+
+    // Auto-load first candidate
+    loadCandidate(0);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      if (mixer) mixer.update(delta);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pikachu & Pokémon Trainer Inspector</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0b0f19;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f8fafc;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    #ui-panel {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 16px 20px;
+      max-width: 440px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      z-index: 10;
+    }
+    h1 {
+      font-size: 16px;
+      margin: 0 0 6px 0;
+      color: #38bdf8;
+      font-weight: 700;
+    }
+    p {
+      font-size: 12px;
+      color: #94a3b8;
+      margin: 0 0 12px 0;
+      line-height: 1.4;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 6px;
+      margin-bottom: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .badge.success {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+    .badge.warning {
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+    .badge.electric {
+      background: rgba(250, 204, 21, 0.2);
+      color: #facc15;
+      border-color: rgba(250, 204, 21, 0.5);
+      animation: pulse 1s infinite alternate;
+    }
+    @keyframes pulse {
+      from { box-shadow: 0 0 4px rgba(250, 204, 21, 0.2); }
+      to { box-shadow: 0 0 14px rgba(250, 204, 21, 0.7); }
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin: 10px 0 6px 0;
+    }
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    button {
+      flex: 1;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      background: #334155;
+    }
+    button.active {
+      background: #2563eb;
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.5);
+    }
+    button.btn-thunder {
+      background: linear-gradient(135deg, #ca8a04, #eab308);
+      color: #0f172a;
+      border-color: #fde047;
+      font-weight: 700;
+      box-shadow: 0 0 14px rgba(234, 179, 8, 0.4);
+    }
+    button.btn-thunder:hover {
+      background: linear-gradient(135deg, #eab308, #fef08a);
+      box-shadow: 0 0 20px rgba(234, 179, 8, 0.7);
+    }
+    #log-console {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      max-height: 120px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.35;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="ui-panel">
+    <h1>Pikachu & Pokémon Trainer Inspector</h1>
+    <p>Testing Pikachu's <code>Impactrueno</code> electrical attack, model geometry, and Trainer companion.</p>
+    
+    <div>
+      <span id="badge-model" class="badge">Model: Loading...</span>
+      <span id="badge-skeleton" class="badge">Skeleton: Probing...</span>
+      <span id="badge-status" class="badge electric">Ready</span>
+    </div>
+
+    <div class="section-title">Select Active Model</div>
+    <div class="btn-group">
+      <button id="btn-mode-pikachu" class="active" onclick="switchMode('pikachu')">⚡ Pikachu Solo</button>
+      <button id="btn-mode-trainer" onclick="switchMode('trainer')">Cozy Trainer</button>
+      <button id="btn-mode-duo" onclick="switchMode('duo')">Trainer + Pikachu</button>
+    </div>
+
+    <div class="section-title">⚡ Electrical Attack Controls</div>
+    <button class="btn-thunder" style="width: 100%; margin-bottom: 8px;" onclick="triggerImpactrueno()">
+      ⚡ TRIGGER IMPACTRUENO (THUNDERBOLT ATTACK) ⚡
+    </button>
+
+    <div class="section-title">Standard Animation Toggles</div>
+    <div class="btn-group" id="anim-buttons">
+      <button id="btn-idle" class="active" onclick="playAnim('Idle')">Idle / Neutral</button>
+      <button id="btn-walk" onclick="playAnim('Walk')">Walk</button>
+      <button id="btn-action" onclick="triggerImpactrueno()">⚡ Impactrueno</button>
+    </div>
+
+    <div id="log-console">Initializing Three.js & DRACOLoader...</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+    import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+    const logEl = document.getElementById('log-console');
+    const badgeModel = document.getElementById('badge-model');
+    const badgeSkeleton = document.getElementById('badge-skeleton');
+    const badgeStatus = document.getElementById('badge-status');
+
+    function log(msg) {
+      console.log(msg);
+      logEl.textContent += '\n' + msg;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    // 1. Scene, Camera, Renderer
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b14);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0.5, 1.4);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 0.28, 0);
+
+    // 2. Lighting & Ground
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.8);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    dirLight.position.set(3, 8, 4);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    // Lightning Flash PointLight for Impactrueno
+    const lightningLight = new THREE.PointLight(0xfff04d, 0, 8);
+    lightningLight.position.set(0, 0.4, 0);
+    scene.add(lightningLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(4, 32),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(8, 16, 0x38bdf8, 0x1e293b);
+    grid.position.y = 0.005;
+    scene.add(grid);
+
+    // 3. Lightning Bolt Geometry Generator
+    const boltGroup = new THREE.Group();
+    scene.add(boltGroup);
+
+    function createLightningBolt(origin, radius, segments = 8) {
+      const points = [];
+      let current = origin.clone();
+      const target = origin.clone().add(new THREE.Vector3(
+        (Math.random() - 0.5) * radius * 2,
+        (Math.random() - 0.2) * radius * 1.5,
+        (Math.random() - 0.5) * radius * 2
+      ));
+
+      points.push(current.clone());
+      for (let i = 1; i <= segments; i++) {
+        const t = i / segments;
+        const interp = new THREE.Vector3().lerpVectors(origin, target, t);
+        interp.x += (Math.random() - 0.5) * 0.18;
+        interp.y += (Math.random() - 0.5) * 0.18;
+        interp.z += (Math.random() - 0.5) * 0.18;
+        points.push(interp);
+      }
+
+      const geom = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = new THREE.LineBasicMaterial({
+        color: Math.random() > 0.4 ? 0xfef08a : 0x38bdf8,
+        linewidth: 2,
+        transparent: true,
+        opacity: 0.95
+      });
+      return new THREE.Line(geom, mat);
+    }
+
+    let isAttacking = false;
+    let attackTimer = 0;
+
+    // 4. Load Models (Pikachu + Trainer)
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('/draco/');
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    let currentMode = 'pikachu';
+    let trainerModel = null;
+    let trainerMixer = null;
+    let trainerActions = {};
+
+    let pikachuModel = null;
+    let pikachuGroup = null;
+    let pikachuMixer = null;
+    let pikachuActions = {};
+
+    log('Loading Pikachu (/test/pikachu.glb with DRACOLoader)...');
+
+    gltfLoader.load(
+      '/test/pikachu.glb',
+      (gltf) => {
+        pikachuModel = gltf.scene;
+        pikachuModel.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = true;
+            c.receiveShadow = true;
+            if (c.material) {
+              c.material.roughness = 0.6;
+            }
+          }
+        });
+
+        pikachuGroup = new THREE.Group();
+        pikachuModel.scale.set(0.065, 0.065, 0.065);
+        pikachuGroup.add(pikachuModel);
+
+        const box = new THREE.Box3().setFromObject(pikachuGroup);
+        const center = box.getCenter(new THREE.Vector3());
+        pikachuModel.position.x = -center.x;
+        pikachuModel.position.y = -box.min.y;
+        pikachuModel.position.z = -center.z;
+
+        pikachuMixer = new THREE.AnimationMixer(pikachuModel);
+        if (gltf.animations && gltf.animations.length > 0) {
+          pikachuActions['Impactrueno'] = pikachuMixer.clipAction(gltf.animations[0]);
+          log(`✔ Pikachu loaded with animation: ${gltf.animations[0].name} (135 skeletal channels)`);
+        }
+
+        updateDisplayMode();
+        loadTrainer();
+      },
+      undefined,
+      (err) => {
+        log(`❌ Error loading Pikachu: ${err.message}`);
+      }
+    );
+
+    function loadTrainer() {
+      gltfLoader.load(
+        '/test/modern_candidates/Hoodie_Character.glb',
+        (gltf) => {
+          trainerModel = gltf.scene;
+          trainerModel.scale.set(0.9, 0.9, 0.9);
+          trainerModel.traverse((c) => {
+            if (c.isMesh) {
+              c.castShadow = true;
+              c.receiveShadow = true;
+            }
+          });
+
+          trainerMixer = new THREE.AnimationMixer(trainerModel);
+          if (gltf.animations) {
+            gltf.animations.forEach((clip) => {
+              const lower = clip.name.toLowerCase();
+              if (lower.includes('idle')) trainerActions['Idle'] = trainerMixer.clipAction(clip);
+              else if (lower.includes('walk')) trainerActions['Walk'] = trainerMixer.clipAction(clip);
+              else if (lower.includes('wave')) trainerActions['Action'] = trainerMixer.clipAction(clip);
+            });
+          }
+          log(`✔ Pokémon Trainer loaded with ${Object.keys(trainerActions).length} animations.`);
+        }
+      );
+    }
+
+    function updateDisplayMode() {
+      if (trainerModel) scene.remove(trainerModel);
+      if (pikachuGroup) scene.remove(pikachuGroup);
+
+      if (currentMode === 'pikachu') {
+        if (pikachuGroup) {
+          pikachuGroup.position.set(0, 0, 0);
+          scene.add(pikachuGroup);
+        }
+        badgeModel.textContent = 'Model: Pikachu (⚡)';
+        badgeSkeleton.textContent = 'Creature / Nintendo IP';
+        badgeSkeleton.className = 'badge warning';
+        camera.position.set(0, 0.45, 1.3);
+        controls.target.set(0, 0.28, 0);
+      } else if (currentMode === 'trainer') {
+        if (trainerModel) {
+          trainerModel.position.set(0, 0, 0);
+          scene.add(trainerModel);
+        }
+        badgeModel.textContent = 'Model: Pokémon Trainer';
+        badgeSkeleton.textContent = 'Humanoid (Modern CC0)';
+        badgeSkeleton.className = 'badge success';
+        camera.position.set(0, 1.4, 3.4);
+        controls.target.set(0, 0.8, 0);
+      } else if (currentMode === 'duo') {
+        if (trainerModel) {
+          trainerModel.position.set(-0.45, 0, 0);
+          scene.add(trainerModel);
+        }
+        if (pikachuGroup) {
+          pikachuGroup.position.set(0.48, 0, 0.1);
+          scene.add(pikachuGroup);
+        }
+        badgeModel.textContent = 'Trainer + Pikachu Companion';
+        badgeSkeleton.textContent = 'Dual Mode Active';
+        badgeSkeleton.className = 'badge success';
+        camera.position.set(0, 1.1, 2.7);
+        controls.target.set(0, 0.55, 0);
+      }
+    }
+
+    window.switchMode = function(mode) {
+      currentMode = mode;
+      document.querySelectorAll('#btn-mode-trainer, #btn-mode-pikachu, #btn-mode-duo').forEach(b => {
+        b.classList.toggle('active', b.id.includes(mode));
+      });
+      updateDisplayMode();
+      log(`Switched view to: ${mode.toUpperCase()}`);
+    };
+
+    window.triggerImpactrueno = function() {
+      if (!pikachuMixer || !pikachuActions['Impactrueno']) return;
+      isAttacking = true;
+      attackTimer = 2.4; // 2.4 seconds electric effect
+      badgeStatus.textContent = '⚡ IMPACTRUENO ACTIVE!';
+      badgeStatus.className = 'badge electric';
+
+      pikachuActions['Impactrueno'].reset().setLoop(THREE.LoopRepeat).play();
+      log('⚡ Pikachu launched Impactrueno (Thunderbolt)!');
+    };
+
+    window.playAnim = function(anim) {
+      if (anim === 'Action') {
+        window.triggerImpactrueno();
+        return;
+      }
+
+      isAttacking = false;
+      badgeStatus.textContent = 'Ready';
+      badgeStatus.className = 'badge';
+
+      if (pikachuActions['Impactrueno']) pikachuActions['Impactrueno'].stop();
+
+      if (trainerMixer && trainerActions[anim]) {
+        Object.values(trainerActions).forEach(a => a.stop());
+        trainerActions[anim].reset().fadeIn(0.2).play();
+      }
+    };
+
+    // Render loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+
+      if (trainerMixer && (currentMode === 'trainer' || currentMode === 'duo')) {
+        trainerMixer.update(delta);
+      }
+      if (pikachuMixer && (currentMode === 'pikachu' || currentMode === 'duo')) {
+        pikachuMixer.update(delta);
+      }
+
+      // Visual Electric Lightning Bolt Sparks for Impactrueno
+      while (boltGroup.children.length > 0) {
+        const obj = boltGroup.children[0];
+        obj.geometry.dispose();
+        obj.material.dispose();
+        boltGroup.remove(obj);
+      }
+
+      if (isAttacking) {
+        attackTimer -= delta;
+        if (attackTimer <= 0) {
+          isAttacking = false;
+          badgeStatus.textContent = 'Ready';
+          badgeStatus.className = 'badge';
+          lightningLight.intensity = 0;
+        } else {
+          // Pulse electric light
+          lightningLight.intensity = 2.5 + Math.random() * 3.5;
+          const pikaPos = pikachuGroup ? pikachuGroup.position : new THREE.Vector3();
+          lightningLight.position.set(pikaPos.x, pikaPos.y + 0.35, pikaPos.z);
+
+          // Generate 6 crackling lightning bolts around Pikachu
+          for (let b = 0; b < 6; b++) {
+            const bolt = createLightningBolt(new THREE.Vector3(pikaPos.x, pikaPos.y + 0.3, pikaPos.z), 0.65, 6);
+            boltGroup.add(bolt);
+          }
+        }
+      } else {
+        lightningLight.intensity = 0;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

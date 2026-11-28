@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stylized Cartoon Character Roster Inspector</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    #ui-overlay {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      background: rgba(13, 17, 23, 0.94);
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 16px;
+      max-width: 480px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    }
+    h1 {
+      font-size: 17px;
+      font-weight: 700;
+      color: #58a6ff;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    p.desc {
+      font-size: 11px;
+      color: #8b949e;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #238636;
+      color: #fff;
+      margin-right: 5px;
+      margin-bottom: 10px;
+    }
+    .badge-cc0 { background: #1f6feb; }
+    .badge-warn { background: #d29922; color: #000; }
+    .section-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #8b949e;
+      margin-bottom: 6px;
+    }
+    .btn-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .btn-group-anim {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .btn {
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: #c9d1d9;
+      padding: 7px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .btn:hover {
+      background: #30363d;
+      border-color: #8b949e;
+    }
+    .btn.active {
+      background: #1f6feb;
+      border-color: #58a6ff;
+      color: #fff;
+    }
+    .btn-attack {
+      background: #8957e5;
+      color: #fff;
+    }
+    .btn-sleep {
+      background: #238636;
+      color: #fff;
+    }
+    #log-box {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 10px;
+      color: #7ee787;
+      height: 90px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="ui-overlay">
+    <h1>🎨 Cartoon Character Roster</h1>
+    <p class="desc">Rigged cartoon characters with skeletons tested for the 3D living diorama.</p>
+    
+    <div>
+      <span class="badge badge-cc0">100% CC0 Public Domain</span>
+      <span class="badge">Humanoid Rigged</span>
+      <span class="badge badge-warn">Walk · Sit · Sleep Ready</span>
+    </div>
+
+    <div class="section-title">Select Character Model</div>
+    <div class="btn-group">
+      <button class="btn active" id="btn-barbarian" onclick="switchChar('barbarian')">⚔️ Barbarian</button>
+      <button class="btn" id="btn-mage" onclick="switchChar('mage')">🧙 Wizard</button>
+      <button class="btn" id="btn-knight" onclick="switchChar('knight')">🛡️ Knight</button>
+      <button class="btn" id="btn-rogue" onclick="switchChar('rogue')">🗡️ Rogue</button>
+      <button class="btn" id="btn-rogue-hooded" onclick="switchChar('rogue_hooded')">🥷 Hooded Rogue</button>
+      <button class="btn" id="btn-robot" onclick="switchChar('robot')">🤖 Cute Robot</button>
+      <button class="btn" id="btn-skel-warrior" onclick="switchChar('skel_warrior')">💀 Skel Warrior</button>
+      <button class="btn" id="btn-skel-minion" onclick="switchChar('skel_minion')">🦴 Skel Minion</button>
+    </div>
+
+    <div class="section-title">Animation Controls (Diorama Routine)</div>
+    <div class="btn-group btn-group-anim">
+      <button class="btn active" id="btn-idle" onclick="playAnim('Idle')">Idle</button>
+      <button class="btn" id="btn-walk" onclick="playAnim('Walk')">Walk (Waypoint)</button>
+      <button class="btn" id="btn-sit" onclick="playAnim('Sit')">🪑 Sit (Work)</button>
+      <button class="btn btn-sleep" id="btn-sleep" onclick="playAnim('Sleep')">🛏️ Sleep (Bed)</button>
+      <button class="btn" id="btn-cheer" onclick="playAnim('Cheer')">🎉 Cheer / Joy</button>
+      <button class="btn btn-attack" id="btn-attack" onclick="playAnim('Attack')">⚔️ Action Attack</button>
+    </div>
+
+    <div class="section-title">Console</div>
+    <div id="log-box">Initializing Three.js scene...</div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const logBox = document.getElementById('log-box');
+    function log(msg) {
+      logBox.textContent += msg + '\n';
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d1117);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.6, 3.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.85, 0);
+    controls.minDistance = 1.2;
+    controls.maxDistance = 8;
+
+    // Lights
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444455, 1.3);
+    hemiLight.position.set(0, 20, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    dirLight.position.set(5, 10, 7);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.PointLight(0x58a6ff, 1.5, 10);
+    fillLight.position.set(-3, 2, 2);
+    scene.add(fillLight);
+
+    // Grid floor
+    const grid = new THREE.GridHelper(10, 20, 0x30363d, 0x21262d);
+    scene.add(grid);
+
+    const floorGeo = new THREE.PlaneGeometry(10, 10);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.85, metalness: 0.1 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const loader = new GLTFLoader();
+    const models = {
+      barbarian: { path: '/test/clash_candidates/Barbarian.glb', name: 'Barbarian' },
+      mage: { path: '/test/clash_candidates/Mage.glb', name: 'Wizard / Mage' },
+      knight: { path: '/test/clash_candidates/Knight.glb', name: 'Knight' },
+      rogue: { path: '/test/clash_candidates/Rogue.glb', name: 'Rogue' },
+      rogue_hooded: { path: '/test/clash_candidates/Rogue_Hooded.glb', name: 'Hooded Rogue' },
+      robot: { path: '/test/clash_candidates/Robot.glb', name: 'Cute Robot' },
+      skel_warrior: { path: '/test/clash_candidates/Skeleton_Warrior.glb', name: 'Skeleton Warrior' },
+      skel_minion: { path: '/test/clash_candidates/Skeleton_Minion.glb', name: 'Skeleton Minion' }
+    };
+
+    const loadedData = {};
+    let currentModelKey = 'barbarian';
+    let currentGroup = null;
+    let currentMixer = null;
+    let currentAction = null;
+    let currentAnimType = 'Idle';
+
+    async function loadModel(key) {
+      if (loadedData[key]) return loadedData[key];
+      log(`Loading ${models[key].name}...`);
+      return new Promise((resolve, reject) => {
+        loader.load(
+          models[key].path,
+          (gltf) => {
+            const root = gltf.scene;
+            root.traverse((obj) => {
+              if (obj.isMesh) {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+
+            // Scale adjustment for Robot if needed
+            if (key === 'robot') {
+              root.scale.set(0.35, 0.35, 0.35);
+            }
+
+            const box = new THREE.Box3().setFromObject(root);
+            const center = box.getCenter(new THREE.Vector3());
+            root.position.x -= center.x;
+            root.position.z -= center.z;
+            root.position.y -= box.min.y;
+
+            const mixer = new THREE.AnimationMixer(root);
+            const animMap = {};
+            gltf.animations.forEach((clip) => {
+              animMap[clip.name] = mixer.clipAction(clip);
+            });
+
+            loadedData[key] = { root, mixer, animMap, animations: gltf.animations };
+            log(`✓ Loaded ${models[key].name} (${gltf.animations.length} clips)`);
+            resolve(loadedData[key]);
+          },
+          undefined,
+          (err) => {
+            log(`❌ Error: ${err.message}`);
+            reject(err);
+          }
+        );
+      });
+    }
+
+    async function displayModel(key) {
+      currentModelKey = key;
+      if (currentGroup) scene.remove(currentGroup);
+
+      const data = await loadModel(key);
+      currentGroup = data.root;
+      currentMixer = data.mixer;
+      scene.add(currentGroup);
+
+      playAnim(currentAnimType);
+
+      Object.keys(models).forEach(k => {
+        const btn = document.getElementById('btn-' + k.replace('_', '-'));
+        if (btn) btn.classList.toggle('active', k === key);
+      });
+    }
+
+    function playAnim(type) {
+      currentAnimType = type;
+      if (!currentMixer || !loadedData[currentModelKey]) return;
+      const animMap = loadedData[currentModelKey].animMap;
+      const allNames = Object.keys(animMap);
+
+      let targetClip = null;
+      if (type === 'Idle') {
+        targetClip = allNames.find(n => n === 'Idle' || n === 'Robot_Idle' || n.includes('Idle'));
+      } else if (type === 'Walk') {
+        targetClip = allNames.find(n => n === 'Walking_A' || n === 'Robot_Walking' || n.includes('Walking') || n.includes('Walk'));
+      } else if (type === 'Sit') {
+        targetClip = allNames.find(n => n === 'Sit_Chair_Idle' || n === 'Robot_Sitting' || n.includes('Sit_Chair') || n.includes('Sitting'));
+      } else if (type === 'Sleep') {
+        targetClip = allNames.find(n => n === 'Lie_Idle' || n.includes('Lie') || n.includes('Death'));
+      } else if (type === 'Cheer') {
+        targetClip = allNames.find(n => n === 'Cheer' || n === 'Robot_Dance' || n.includes('Cheer') || n.includes('Wave'));
+      } else if (type === 'Attack') {
+        targetClip = allNames.find(n => n.includes('Attack') || n.includes('Punch') || n.includes('Shoot'));
+      }
+
+      if (!targetClip) {
+        log(`Notice: ${type} fallback to Idle on ${models[currentModelKey].name}`);
+        targetClip = allNames[0];
+      }
+
+      const action = animMap[targetClip];
+      if (action) {
+        if (currentAction && currentAction !== action) currentAction.fadeOut(0.2);
+        action.reset().fadeIn(0.2).play();
+        currentAction = action;
+        log(`Playing: ${targetClip}`);
+      }
+
+      ['idle', 'walk', 'sit', 'sleep', 'cheer', 'attack'].forEach(b => {
+        document.getElementById('btn-' + b)?.classList.toggle('active', b.toLowerCase() === type.toLowerCase());
+      });
+    }
+
+    window.switchChar = displayModel;
+    window.playAnim = playAnim;
+
+    displayModel('barbarian');
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      if (currentMixer) currentMixer.update(delta);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
