@@ -49,7 +49,7 @@ export class LivingCharacter {
     scene.add(this.root);
 
     // Load Skeleton Minion GLB
-    this.loadGLTFModel('/models/Skeleton_Minion.glb');
+    this.loadGLTFModel(`${import.meta.env.BASE_URL}models/Skeleton_Minion.glb`);
   }
 
   loadGLTFModel(url) {
